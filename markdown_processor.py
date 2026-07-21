@@ -8,6 +8,14 @@ REQUIRED_COLUMNS = ["store_number", "date", "markdown_value"]
 DATE_OUTPUT_FORMAT = "%m/%d/%Y"
 
 
+class MissingColumnsError(ValueError):
+    """Raised when the uploaded file is missing one or more required columns."""
+
+    def __init__(self, missing_columns):
+        self.missing_columns = missing_columns
+        super().__init__(f"Input file is missing required columns: {missing_columns}")
+
+
 def _is_blank(value) -> bool:
     if pd.isna(value):
         return True
@@ -37,7 +45,7 @@ def process_markdowns(
 
     missing_columns = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing_columns:
-        raise ValueError(f"Input file is missing required columns: {missing_columns}")
+        raise MissingColumnsError(missing_columns)
 
     blank_store = df["store_number"].apply(_is_blank)
     blank_markdown = df["markdown_value"].apply(_is_blank)
