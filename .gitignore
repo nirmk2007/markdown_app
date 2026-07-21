@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+tests/sample_input.xlsx
+tests/clean_markdowns.xlsx
+tests/exceptions_report.xlsx
