@@ -24,19 +24,14 @@ def _is_blank(value) -> bool:
     return False
 
 
-def _normalize_dates(series: pd.Series) -> pd.Series:
-    parsed = pd.to_datetime(series, format="mixed", errors="coerce")
-    return parsed.dt.strftime(DATE_OUTPUT_FORMAT)
-
-
 def process_markdowns(
     input_path: str,
     clean_output_path: str = "clean_markdowns.xlsx",
     exceptions_output_path: str = "exceptions_report.xlsx",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read an uploaded markdown Excel file, fix date formatting, and split
-    rows with a blank store_number or blank markdown_value into an exceptions
-    report.
+    rows with a blank store_number, blank markdown_value, or unparseable date
+    into an exceptions report.
 
     Writes clean_output_path and exceptions_output_path, and returns the
     (clean_df, exceptions_df) pair for easy testing/inspection.
@@ -47,24 +42,31 @@ def process_markdowns(
     if missing_columns:
         raise MissingColumnsError(missing_columns)
 
+    parsed_dates = pd.to_datetime(df["date"], format="mixed", errors="coerce")
+    unparseable_date = parsed_dates.isna() & ~df["date"].apply(_is_blank)
+
     blank_store = df["store_number"].apply(_is_blank)
     blank_markdown = df["markdown_value"].apply(_is_blank)
-    is_exception = blank_store | blank_markdown
+    is_exception = blank_store | blank_markdown | unparseable_date
 
     clean_df = df.loc[~is_exception].copy()
     exceptions_df = df.loc[is_exception].copy()
 
-    clean_df["date"] = _normalize_dates(clean_df["date"])
+    clean_df["date"] = parsed_dates.loc[clean_df.index].dt.strftime(DATE_OUTPUT_FORMAT)
 
     if not exceptions_df.empty:
-        exceptions_df["date"] = _normalize_dates(exceptions_df["date"])
+        exceptions_df["date"] = parsed_dates.loc[exceptions_df.index].dt.strftime(
+            DATE_OUTPUT_FORMAT
+        )
         reasons = []
-        for _, row in exceptions_df.iterrows():
+        for idx, row in exceptions_df.iterrows():
             row_reasons = []
             if _is_blank(row["store_number"]):
                 row_reasons.append("blank store_number")
             if _is_blank(row["markdown_value"]):
                 row_reasons.append("blank markdown_value")
+            if unparseable_date.loc[idx]:
+                row_reasons.append("unparseable date")
             reasons.append("; ".join(row_reasons))
         exceptions_df["exception_reason"] = reasons
 

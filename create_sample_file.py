@@ -25,6 +25,8 @@ SAMPLE_ROWS = [
     {"store_number": None, "date": "2024-01-13", "markdown_value": None},
     # markdown_value of 0 is a real value, not blank -> should stay clean
     {"store_number": 107, "date": "2024-01-14", "markdown_value": 0},
+    # garbled, unparseable date -> should land in exceptions
+    {"store_number": 108, "date": "not-a-real-date", "markdown_value": 4.5},
 ]
 
 
