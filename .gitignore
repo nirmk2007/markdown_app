@@ -2,6 +2,9 @@
 tests/sample_input.xlsx
 tests/clean_markdowns.xlsx
 tests/exceptions_report.xlsx
+gnupg_home/
+keys/
+*.gpg
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

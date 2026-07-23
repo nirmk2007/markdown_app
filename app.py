@@ -4,7 +4,9 @@ import io
 
 import streamlit as st
 
+from encrypt_utils import encrypt_bytes, import_public_key
 from markdown_processor import MissingColumnsError, process_markdowns
+from sftp_utils import upload_bytes
 
 st.set_page_config(page_title="Markdown Cleaner", page_icon="🧹")
 
@@ -58,3 +60,52 @@ if uploaded_file is not None:
             file_name="exceptions_report.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
+
+        st.subheader("Encrypt clean file")
+        if "gpg" in st.secrets:
+            if st.button("Encrypt clean_markdowns.xlsx"):
+                try:
+                    recipient_fingerprint = import_public_key(
+                        st.secrets["gpg"]["recipient_public_key"]
+                    )
+                    encrypted_bytes = encrypt_bytes(
+                        clean_buffer.getvalue(), recipient_fingerprint
+                    )
+                except Exception as exc:
+                    st.error(f"Failed to encrypt the file: {exc}")
+                else:
+                    st.success("File encrypted. Download it below.")
+                    st.download_button(
+                        "Download clean_markdowns.xlsx.gpg",
+                        data=encrypted_bytes,
+                        file_name="clean_markdowns.xlsx.gpg",
+                        mime="application/octet-stream",
+                    )
+
+                    if "sftp" in st.secrets:
+                        sftp_conf = st.secrets["sftp"]
+                        try:
+                            upload_bytes(
+                                encrypted_bytes,
+                                remote_path=sftp_conf["remote_path"],
+                                host=sftp_conf["host"],
+                                username=sftp_conf["username"],
+                                port=int(sftp_conf.get("port", 22)),
+                                password=sftp_conf.get("password"),
+                                private_key_str=sftp_conf.get("private_key"),
+                                private_key_passphrase=sftp_conf.get(
+                                    "private_key_passphrase"
+                                ),
+                            )
+                        except Exception as exc:
+                            st.error(f"Encrypted, but SFTP delivery failed: {exc}")
+                        else:
+                            st.success(
+                                f"Also sent to {sftp_conf['host']}:{sftp_conf['remote_path']}"
+                            )
+        else:
+            st.caption(
+                "Encryption isn't configured. Add a `gpg` section to "
+                ".streamlit/secrets.toml (see .streamlit/secrets.toml.example) "
+                "with a recipient's public key to enable it."
+            )
