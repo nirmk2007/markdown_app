@@ -22,7 +22,7 @@ def run():
     clean_df, exceptions_df = process_markdowns(sample_path, clean_path, exceptions_path)
 
     assert len(clean_df) == 6, f"expected 6 clean rows, got {len(clean_df)}"
-    assert len(exceptions_df) == 5, f"expected 5 exception rows, got {len(exceptions_df)}"
+    assert len(exceptions_df) == 6, f"expected 6 exception rows, got {len(exceptions_df)}"
 
     # every clean date should now match MM/DD/YYYY
     import re
@@ -51,6 +51,10 @@ def run():
     # the garbled date row (store 108) should be flagged, not silently blanked
     garbled_row = exceptions_df[exceptions_df["store_number"] == 108].iloc[0]
     assert "unparseable date" in garbled_row["exception_reason"]
+
+    # the blank date row (store 109) should also be flagged, not treated as valid
+    blank_date_row = exceptions_df[exceptions_df["store_number"] == 109].iloc[0]
+    assert "blank date" in blank_date_row["exception_reason"]
 
     print("All checks passed.")
     print(f"Clean rows: {len(clean_df)} -> {clean_path}")

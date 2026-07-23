@@ -1,14 +1,23 @@
 """GPG key generation and file encryption for the cleaned markdown report."""
 
 import os
+import shutil
+import uuid
 
 import gnupg
 
 DEFAULT_GNUPG_HOME = "gnupg_home"
+# Ephemeral keyrings (see decrypt_bytes) live here, relative to the cwd.
+EPHEMERAL_GNUPG_ROOT = ".gnupg_tmp"
 
 
 def _gpg(gnupg_home: str = DEFAULT_GNUPG_HOME) -> gnupg.GPG:
     os.makedirs(gnupg_home, exist_ok=True)
+    # On Windows, the bundled gpg.exe (MSYS-built) and python-gnupg's own
+    # directory check disagree on how to resolve an OS-absolute path, so an
+    # absolute gnupg_home breaks one side or the other. A path relative to
+    # the current working directory resolves the same way for both — keep
+    # gnupg_home relative (this is also how DEFAULT_GNUPG_HOME is used).
     return gnupg.GPG(gnupghome=gnupg_home)
 
 
@@ -104,3 +113,24 @@ def decrypt_file(
     if not status.ok:
         raise RuntimeError(f"Decryption failed: {status.status}")
     return output_path
+
+
+def decrypt_bytes(data: bytes, private_key_text: str, passphrase: str) -> bytes:
+    """Decrypt bytes using a private key supplied at call time.
+
+    Uses a throwaway keyring (deleted immediately after) so the private key
+    is never persisted on disk — safe to call from a shared/multi-user app.
+    """
+    tmp_gnupg_home = os.path.join(EPHEMERAL_GNUPG_ROOT, uuid.uuid4().hex)
+    try:
+        gpg = _gpg(tmp_gnupg_home)
+        import_result = gpg.import_keys(private_key_text)
+        if not import_result.fingerprints:
+            raise ValueError("No valid private key found in the provided text")
+
+        status = gpg.decrypt(data, passphrase=passphrase)
+        if not status.ok:
+            raise RuntimeError(f"Decryption failed: {status.status}")
+        return status.data
+    finally:
+        shutil.rmtree(tmp_gnupg_home, ignore_errors=True)

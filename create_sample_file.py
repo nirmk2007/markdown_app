@@ -27,6 +27,8 @@ SAMPLE_ROWS = [
     {"store_number": 107, "date": "2024-01-14", "markdown_value": 0},
     # garbled, unparseable date -> should land in exceptions
     {"store_number": 108, "date": "not-a-real-date", "markdown_value": 4.5},
+    # blank date -> should land in exceptions
+    {"store_number": 109, "date": None, "markdown_value": 6.0},
 ]
 
 
